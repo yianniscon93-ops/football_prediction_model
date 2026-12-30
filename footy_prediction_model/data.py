@@ -45,7 +45,7 @@ def _from_football_data(df: pd.DataFrame) -> pd.DataFrame:
         "odds_a": _first(df, ["AvgA", "BbAvA", "B365A", "PSA"]),
         "odds_o25": _first(df, ["Avg>2.5", "BbAv>2.5", "B365>2.5", "P>2.5"]),
         "odds_u25": _first(df, ["Avg<2.5", "BbAv<2.5", "B365<2.5", "P<2.5"]),
-        "home_xg": np.nan, "away_xg": np.nan,
+        "home_xg": _first(df, ["HxG"]), "away_xg": _first(df, ["AxG"]),   # from 2026/27
     })
     return out
 
@@ -82,6 +82,7 @@ def _from_openmatchday(df: pd.DataFrame, league: str) -> pd.DataFrame:
 
 def load_file(path: str) -> pd.DataFrame:
     df = pd.read_csv(path, low_memory=False, encoding_errors="replace")
+    df.columns = [str(c).lstrip("\ufeff") for c in df.columns]
     if "Division" in df.columns and "FTHome" in df.columns:
         out = _from_xgabora(df)
     elif "Div" in df.columns and "HomeTeam" in df.columns:
@@ -248,6 +249,19 @@ def unify_spellings(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     return df, mapping
 
 
+def combine_reference(df: pd.DataFrame) -> pd.DataFrame:
+    """One row per match across the reference files (xgabora history, football-data
+    season files): the last non-missing value of each column wins, so ClubElo from one
+    source and xG/odds from the other are both kept."""
+    ref, om = df[df["_src"] == "ref"], df[df["_src"] != "ref"]
+    if ref.empty:
+        return df
+    ref, _ = unify_spellings(ref)
+    cols = list(ref.columns)
+    ref = ref.groupby(["league", "date", "home", "away"], as_index=False, sort=False).last()[cols]
+    return pd.concat([om, ref], ignore_index=True)   # ref last: it wins over open-matchday
+
+
 def load_matches(paths: list[str], leagues: list[str] | None = None,
                  since: str | None = "2015-07-01", xg_path: str | None = None,
                  include_europe: bool = True, verbose: bool = False) -> pd.DataFrame:
@@ -264,6 +278,7 @@ def load_matches(paths: list[str], leagues: list[str] | None = None,
         df = df[df["league"].isin(keep)]
     if since:
         df = df[df["date"] >= pd.Timestamp(since)]
+    df = combine_reference(df)
     df = df.drop_duplicates(subset=["league", "date", "home", "away"], keep="last")
     df, mapping = harmonize_names(df)
     df, spell = unify_spellings(df)
@@ -275,8 +290,9 @@ def load_matches(paths: list[str], leagues: list[str] | None = None,
         xg = pd.read_csv(xg_path, parse_dates=["date"])
         keys = ["league", "date", "home", "away"] if "league" in xg.columns else ["date", "home", "away"]
         xg = xg.drop_duplicates(subset=keys, keep="last")
-        df = df.drop(columns=["home_xg", "away_xg"]).merge(
-            xg[keys + ["home_xg", "away_xg"]], on=keys, how="left")
+        df = df.merge(xg[keys + ["home_xg", "away_xg"]], on=keys, how="left", suffixes=("_fd", ""))
+        for c in ("home_xg", "away_xg"):     # xG file first, football-data xG as fallback
+            df[c] = df[c].fillna(df.pop(c + "_fd"))
     df = df.sort_values(["date", "league", "home"]).reset_index(drop=True)
     df["season"] = season_of(df["date"])
     df["match_id"] = np.arange(len(df))

@@ -32,12 +32,16 @@ $PY -m footy_prediction_model xg --data data --leagues E0 SP1 I1 D1 F1 G1 CY1
 
 # 3a. scan a matchday: every fixture, every market -> legs + parlays (no slip needed)
 $PY -m footy_prediction_model scan --data data --leagues E0 SP1 I1 D1 F1 G1 CY1 [--date 2026-11-08]
-#    -> scan_<date>.html (per-match page), scan_<date>.md, scan_<date>_legs.csv, data/watchlist.csv
+#    -> scan_<date>.html (per-match page), scan_<date>.md, scan_<date>_legs.csv, live/watchlist.csv
 $PY -m footy_prediction_model watch --data data      # grade the watch-list experiment
 
 # 4. next morning: fetch results, then review what happened vs the scan
 $PY -m footy_prediction_model fetch --dest data --no-history
 $PY -m footy_prediction_model review --data data --date 2026-11-08   # -> review_<date>.md
+
+# 5. evidence: unseen season vs the market, and our own slips vs break-even
+$PY -m footy_prediction_model validate --data data   # -> live/validation.md
+$PY -m footy_prediction_model ledger                 # reads live/slips.csv
 
 # 3b. or score a slip you already have
 $PY -m footy_prediction_model predict --data data --leagues E0 SP1 I1 D1 F1 G1 CY1 \
@@ -67,6 +71,24 @@ Light-theme page, grouped by league:
 
 Bets come from the sharp market, not from model gaps: see "Model gaps work backwards".
 
+## Validation and learning (`validate`, `ledger`)
+
+- `fetch` also downloads football-data.co.uk season files to `data/odds/`: results,
+  pre-match odds and xG (from 2026/27). xG there is used wherever `data/xg/xg.csv` has none.
+- `validate` replays the current season, which was never used for tuning. Each prediction
+  uses earlier matches only. It reports the gap to the market with a 95% range, a p-value
+  and the matches needed. It also learns how much weight the model deserves next to the
+  price on earlier seasons and tests that weight on the current one.
+- `ledger` compares every leg we placed with its break-even rate. Log **every** slip in
+  `live/slips.csv`, losers included, or the result is meaningless.
+- `live/` is committed, unlike `data/`, so the record survives cloud sessions.
+
+**2026/27 to 27 Dec (744 unseen matches):** the model is behind the market on 1X2
+(+0.017, p 0.004) and O/U 2.5 (+0.014, p 0.002). Learned model weight -0.17 ± 0.14, so the
+price stays the probability. The watch-list pattern did not repeat: 126 legs with the model
+10+ points below the market won 66.7% vs 66.4% expected.
+The 2024-26 seasons were fitted without FotMob xG (blocked that day).
+
 ## Review (`review_<date>.md`)
 
 Settles every market from the scan against the results:
@@ -74,7 +96,7 @@ Settles every market from the scan against the results:
 2. Shortlist hits vs expected.
 3. Watch-list record.
 4. Model vs market log-loss for the day.
-5. A **live record** across all reviewed days (`data/review_log.csv`).
+5. A **live record** across all reviewed days (`live/review_log.csv`).
 
 The tuning verdict only fires after 300 live games. One matchday (~30 games) carries
 about ±0.1 of log-loss noise, far more than any real model change.
@@ -177,7 +199,7 @@ every probability, and the model is a "check team news" alert. Real edges: Min o
 A big gap usually means the model is missing information the market has (injuries,
 transfers, real level), so the model's gaps are never used to pick bets. The last row
 looks like an edge, but in 2024/25 it only broke even. That's why it's the **watch
-list**: each scan logs one such bet per game (pre-match price) to `data/watchlist.csv`,
+list**: each scan logs one such bet per game (pre-match price) to `live/watchlist.csv`,
 and `watch` grades the record. No stakes until it holds up live.
 
 **Calibration:** the raw model is under-confident on favourites. Weaker ridge shrinkage
@@ -218,6 +240,7 @@ footy_prediction_model/
   scan.py      matchday scan: fixtures + fair prices -> legs -> disjoint parlays
   report.py    per-match HTML page (light theme, by league)
   watch.py     watch-list experiment: log, settle, grade
+  live.py      validation, learned model weight, slip ledger
   review.py    post-matchday review + live record
   predict.py   slip scoring + report
   cli.py       commands

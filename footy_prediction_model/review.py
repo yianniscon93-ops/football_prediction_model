@@ -55,7 +55,8 @@ def _scores(df: pd.DataFrame) -> dict:
     return out
 
 
-def review(date: pd.Timestamp, legs: pd.DataFrame, matches: pd.DataFrame, data_dir: str) -> str:
+def review(date: pd.Timestamp, legs: pd.DataFrame, matches: pd.DataFrame, data_dir: str,
+           log_dir: str | None = None) -> str:
     from .report import angles
     date = pd.Timestamp(date).normalize()
     res = matches[(matches["date"] == date) & matches["hg"].notna()]
@@ -107,7 +108,7 @@ def review(date: pd.Timestamp, legs: pd.DataFrame, matches: pd.DataFrame, data_d
                          + ". A loss at 80% is expected about 1 game in 5.")
 
     # 3. watch list
-    _, ws = grade(os.path.join(data_dir, "watchlist.csv"), matches)
+    _, ws = grade(os.path.join(log_dir or data_dir, "watchlist.csv"), matches)
     L.append("\n## 3. Watch list (no stakes)\n")
     if ws.get("n"):
         L.append(f"All time: {ws['n']} settled, won {ws['won']:.0%} vs {ws['implied']:.0%} implied, "
@@ -124,7 +125,7 @@ def review(date: pd.Timestamp, legs: pd.DataFrame, matches: pd.DataFrame, data_d
                  f"O/U 2.5: model {sc['model_ou']:.3f}, market {sc['market_ou']:.3f} (lower is better). "
                  f"With {sc['n']} games the uncertainty on the gap is about ±{2 * sc['diff_se']:.2f}, "
                  "so one day decides nothing.")
-    log_path = os.path.join(data_dir, "review_log.csv")
+    log_path = os.path.join(log_dir or data_dir, "review_log.csv")
     day = W[settled].assign(date=date)[LOG_COLS]
     if os.path.exists(log_path):
         old = pd.read_csv(log_path, parse_dates=["date"])

@@ -18,6 +18,10 @@ OM_BASE = "https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data
 HIST_URL = ("https://raw.githubusercontent.com/xgabora/Club-Football-Match-Data-2000-2025/"
             "main/data/Matches.csv")
 
+# football-data.co.uk season files: results + pre-match odds + xG (HxG/AxG, from 2026/27)
+FD_SEASON_URL = "https://www.football-data.co.uk/mmz4281/{season}/{code}.csv"
+FD_CODES = {"E0", "E1", "SP1", "I1", "D1", "F1", "N1", "P1", "G1", "SC0", "B1", "T1"}
+
 # open-matchday folder -> football-data.co.uk style league code
 OM_FOLDERS = {
     "ENG_1_premier-league": "E0", "ENG_2_championship": "E1",
@@ -66,6 +70,19 @@ def fetch_current(leagues: list[str], dest: str = "data", season: str = "2627",
             print(f"  {code}: {out}")
         except Exception as e:  # noqa: BLE001
             print(f"  {code}: failed ({e})")
+    return paths
+
+
+def fetch_season_odds(leagues: list[str], dest: str = "data", season: str = "2627") -> list[str]:
+    """Current-season results with odds and xG. Needed to validate against the market."""
+    paths = []
+    for code in [c for c in leagues if c in FD_CODES]:
+        out = os.path.join(dest, "odds", f"{code}_{season}.csv")
+        try:
+            paths.append(_get(FD_SEASON_URL.format(season=season, code=code), out))
+            print(f"  {code}: {out}")
+        except Exception as e:  # noqa: BLE001
+            print(f"  {code} odds/xG: failed ({e})")
     return paths
 
 

@@ -64,6 +64,9 @@ dominant, most games decided by 1 goal or drawn.
   (b) model scored City X2 78% vs fair 77% — market had it right, it was the 1-in-5;
   (c) edge-test shows bookies OVER-react to results streaks and UNDER-react to
   underlying shots/xG form — weight underlying performance, not W/L runs.
+- **30 Dec 2026 (won):** 8-fold @23.0, 8/8. Yiannis changed Claude's Palace-Bournemouth
+  Over 2.5 to Over 1.5; it ended 0-2, so the original pick would have lost. Stoiximan's
+  prices were about equal to the morning's fair prices on the six legs we could compare.
 
 ## Parlay sizing (8 Nov 2026, supersedes lesson (a) cap of 4–6)
 When many legs are playable, build several **disjoint** 6–7 leg parlays (each fixture on
@@ -88,8 +91,12 @@ floor: fair odds ≥ 1.19 (Stoiximan shows ~5% less).
 - **Model-vs-market gaps work backwards** (held-out 25/26, fair odds 1.19–2.60): model
   10+ pts above market → 38% won vs 49% implied (−26%). Never pick bets from model gaps.
   Model 10+ pts BELOW market → 72% vs 63% (+9%), but 24/25 only broke even → tracked as
-  a no-stakes **watch list** (data/watchlist.csv, one bet per game; `watch` grades it).
-- Data: history = xgabora (to Sep 2026, odds + ClubElo); current = open-matchday
+  a no-stakes **watch list** (live/watchlist.csv, one bet per game; `watch` grades it).
+- **Unseen 2026/27 test (`validate`, 744 matches to 27 Dec):** model behind the market on
+  1X2 (+0.017, p 0.004) and O/U (+0.014, p 0.002); learned model weight -0.17 ± 0.14, so
+  keep the price as the probability. Watch-list pattern did not repeat (66.7% vs 66.4%).
+- Data: football-data.co.uk season files (`data/odds/`, via `fetch`) = odds + xG for
+  2026/27, used when FotMob is blocked (403 from the cloud). History = xgabora (to Sep 2026, odds + ClubElo); current = open-matchday
   (daily, incl. CY1, G1, UCL/UEL/UECL); xG = FotMob/Opta via `xg` command (top 5 from
   2020/21, G1 from 2025/26, Europe current season, none for CY1) → data/xg/ (gitignored,
   don't republish: Opta data); prices = football-data.co.uk fixtures.csv.
@@ -105,8 +112,10 @@ fair odds 1.19–1.60 and Min odds; publish it as an artifact) plus .md/.csv. Yi
 the bets himself and checks Stoiximan prices against Min odds. A slip from a screenshot
 still works via `predict`.
 **Next morning:** `fetch --no-history` then `review --date ...` → review_<date>.md (what
-happened vs the scan; appends to data/review_log.csv). Don't retune on one matchday: the
+happened vs the scan; appends to live/review_log.csv). Don't retune on one matchday: the
 tuning verdict needs 300+ live games.
+**Every slip, won or lost:** add its legs to `live/slips.csv`, then run `ledger`. Re-run
+`validate` about monthly. Commit `live/` (data/ is lost when a cloud session ends).
 
 ## Next tasks (priority order)
 1. CLV tracking: store each scan's fair prices, compare with closing prices.

@@ -5,6 +5,8 @@
   python -m footy_prediction_model coefs    --data Matches.csv
   python -m footy_prediction_model predict  --data Matches.csv E0_2627.csv --slip examples/slip.csv
   python -m footy_prediction_model teams    --data Matches.csv --league E0
+  python -m footy_prediction_model validate --data data            # unseen season vs the market
+  python -m footy_prediction_model ledger                          # our slips vs break-even
   python -m footy_prediction_model xg       --data data            # real xG -> data/xg/xg.csv
 """
 from __future__ import annotations
@@ -19,8 +21,9 @@ from .backtest import evaluate, print_report, run_backtest, tune_xi
 from .config import DEFAULT_LEAGUES, ModelConfig
 from . import data as _data
 from .data import load_managers, load_matches
-from .fetch import fetch_current, fetch_history
+from .fetch import fetch_current, fetch_history, fetch_season_odds
 from .features import build_features
+from .live import live_dir
 from .model import FootyModel
 from .predict import format_report, score_slip
 
@@ -48,7 +51,8 @@ def main(argv=None):
     fp.add_argument("--dest", default="data")
     fp.add_argument("--leagues", nargs="+", default=DEFAULT_LEAGUES)
     fp.add_argument("--no-history", action="store_true")
-    for name in ("backtest", "tune", "coefs", "predict", "teams", "edge-test", "xg", "scan", "watch", "review"):
+    for name in ("backtest", "tune", "coefs", "predict", "teams", "edge-test", "xg", "scan", "watch", "review",
+                 "validate"):
         sp = sub.add_parser(name)
         _common(sp)
         if name == "xg":
@@ -85,13 +89,26 @@ def main(argv=None):
         if name == "review":
             sp.add_argument("--date", required=True, help="YYYY-MM-DD of the scan to review")
             sp.add_argument("--legs", default=None, help="default scan_<date>_legs.csv")
+        if name == "validate":
+            sp.add_argument("--fit-start", default="2024-08-01", help="learn the model weight from here to --start")
+            sp.add_argument("--start", default="2026-08-01", help="first day of the unseen test period")
+            sp.add_argument("--end", default=None, help="default: latest result")
+            sp.add_argument("--refit-days", type=int, default=7)
+            sp.add_argument("--out", default="live/validation.md")
         if name == "teams":
             sp.add_argument("--league", default=None)
+    lp = sub.add_parser("ledger", help="our own slips: hits vs break-even")
+    lp.add_argument("--slips", default="live/slips.csv")
     a = ap.parse_args(argv)
+    if a.cmd == "ledger":
+        from .live import ledger_report
+        print(ledger_report(a.slips))
+        return
     if a.cmd == "fetch":
         if not a.no_history:
             fetch_history(a.dest)
         fetch_current(a.leagues, a.dest)
+        fetch_season_odds(a.leagues, a.dest)
         return
     if getattr(a, "aliases", None):
         al = pd.read_csv(a.aliases)
@@ -139,7 +156,7 @@ def main(argv=None):
             print(f"No scan found at {legs_path}: review needs the scan made before kick-off.")
             return
         d = next((x for x in a.data if os.path.isdir(x)), "data")
-        rep = review(date, pd.read_csv(legs_path, dtype={"key": str}), matches, d)
+        rep = review(date, pd.read_csv(legs_path, dtype={"key": str}), matches, d, log_dir=live_dir(d))
         out = f"review_{date.date()}.md"
         with open(out, "w") as f:
             f.write(rep + "\n")
@@ -149,7 +166,7 @@ def main(argv=None):
     if a.cmd == "watch":
         from .watch import grade
         d = next((x for x in a.data if os.path.isdir(x)), "data")
-        w, sm = grade(os.path.join(d, "watchlist.csv"), matches)
+        w, sm = grade(os.path.join(live_dir(d), "watchlist.csv"), matches)
         if not sm["n"]:
             print(f"No settled watch-list bets yet ({sm.get('pending', 0)} pending).")
             return
@@ -176,7 +193,13 @@ def main(argv=None):
     print(f"Loaded {len(matches)} matches, building features...", flush=True)
     rows = build_features(matches, managers=managers)
 
-    if a.cmd == "coefs":
+    if a.cmd == "validate":
+        from .live import validate
+        rep = validate(matches, rows, cfg, a.fit_start, a.start, a.end, a.refit_days)
+        with open(a.out, "w") as f:
+            f.write(rep + "\n")
+        print(rep + f"\n\nSaved {a.out}")
+    elif a.cmd == "coefs":
         ref = matches["date"].max() + pd.Timedelta(days=1)
         model = FootyModel(cfg).fit(rows, ref)
         print(f"Fitted at {ref.date()}  rho={model.rho_:.3f}")
@@ -236,7 +259,7 @@ def _cmd_scan(a, matches, cfg):
     legs.to_csv(out.replace(".md", "_legs.csv"), index=False)
     from .report import render_html
     from .watch import grade, log_watch, select_watch
-    wpath = os.path.join(data_dir, "watchlist.csv")
+    wpath = os.path.join(live_dir(data_dir), "watchlist.csv")
     watch = select_watch(legs, views, date)
     if len(watch):
         log_watch(watch, wpath)
