@@ -9,6 +9,19 @@ import numpy as np
 from .config import FlagConfig
 
 
+def score_matrix(lh: float, la: float, rho: float = 0.0, max_goals: int = 10) -> np.ndarray:
+    """Poisson scoreline grid with the Dixon-Coles low-score correction."""
+    from scipy.stats import poisson
+    g = np.arange(max_goals + 1)
+    M = np.outer(poisson.pmf(g, lh), poisson.pmf(g, la))
+    M[0, 0] *= 1 - lh * la * rho
+    M[0, 1] *= 1 + lh * rho
+    M[1, 0] *= 1 + la * rho
+    M[1, 1] *= 1 - rho
+    M = np.clip(M, 0, None)
+    return M / M.sum()
+
+
 def market_probs(M: np.ndarray) -> dict[str, float]:
     n = M.shape[0]
     i, j = np.indices(M.shape)

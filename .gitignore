@@ -8,6 +8,8 @@ backtest_predictions.csv
 /scan_*.html
 /review_*.md
 /scan_*_legs.csv
+/sim_*.md
+/sim_*_legs.csv
 __pycache__/
 *.pyc
 .pytest_cache/

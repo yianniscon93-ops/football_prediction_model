@@ -164,15 +164,8 @@ class FootyModel:
         return j
 
     def score_matrix(self, lh: float, la: float) -> np.ndarray:
-        g = np.arange(self.cfg.max_goals + 1)
-        M = np.outer(poisson.pmf(g, lh), poisson.pmf(g, la))
-        r = self.rho_
-        M[0, 0] *= 1 - lh * la * r
-        M[0, 1] *= 1 + lh * r
-        M[1, 0] *= 1 + la * r
-        M[1, 1] *= 1 - r
-        M = np.clip(M, 0, None)
-        return M / M.sum()
+        from .markets import score_matrix
+        return score_matrix(lh, la, self.rho_, self.cfg.max_goals)
 
     def coefficients(self) -> pd.DataFrame:
         coef = dict(zip(self.columns_, self.glm.coef_))

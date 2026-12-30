@@ -113,6 +113,10 @@ light theme, by league, shortlist + watch list + per-match cards with market-led
 fair odds 1.19–1.60 and Min odds; publish it as an artifact) plus .md/.csv. Yiannis picks
 the bets himself and checks Stoiximan prices against Min odds. A slip from a screenshot
 still works via `predict`.
+**"Parlays at odds N for the weekend" / Monte Carlo:** `simulate --from ... --to ...
+--target N` → sim_<from>.md. Midweek it uses early BetExplorer prices (bet365-based, honest
+client name, robots.txt allows it); re-run Friday when fixtures.csv has exchange prices.
+Tell Yiannis plainly: odds 8 ≈ 8-9% to land; fewer, longer legs lose less to margin.
 **Next morning:** `fetch --no-history` then `review --date ...` → review_<date>.md (what
 happened vs the scan; appends to live/review_log.csv). Don't retune on one matchday: the
 tuning verdict needs 300+ live games.

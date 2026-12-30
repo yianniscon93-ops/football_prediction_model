@@ -52,7 +52,7 @@ def main(argv=None):
     fp.add_argument("--leagues", nargs="+", default=DEFAULT_LEAGUES)
     fp.add_argument("--no-history", action="store_true")
     for name in ("backtest", "tune", "coefs", "predict", "teams", "edge-test", "xg", "scan", "watch", "review",
-                 "validate"):
+                 "validate", "simulate"):
         sp = sub.add_parser(name)
         _common(sp)
         if name == "xg":
@@ -89,6 +89,14 @@ def main(argv=None):
         if name == "review":
             sp.add_argument("--date", required=True, help="YYYY-MM-DD of the scan to review")
             sp.add_argument("--legs", default=None, help="default scan_<date>_legs.csv")
+        if name == "simulate":
+            sp.add_argument("--from", dest="start", required=True, help="first matchday, YYYY-MM-DD")
+            sp.add_argument("--to", dest="end", default=None, help="last matchday (default: same day)")
+            sp.add_argument("--target", type=float, default=8.0, help="lowest ticket odds, at Min odds")
+            sp.add_argument("--tickets", type=int, default=3)
+            sp.add_argument("--sims", type=int, default=200_000)
+            sp.add_argument("--seed", type=int, default=7)
+            sp.add_argument("--out", default=None, help="default sim_<from>.md")
         if name == "validate":
             sp.add_argument("--fit-start", default="2024-08-01", help="learn the model weight from here to --start")
             sp.add_argument("--start", default="2026-08-01", help="first day of the unseen test period")
@@ -148,6 +156,8 @@ def main(argv=None):
 
     if a.cmd == "scan":
         return _cmd_scan(a, matches, cfg)
+    if a.cmd == "simulate":
+        return _cmd_simulate(a, matches, cfg)
     if a.cmd == "review":
         from .review import review
         date = pd.Timestamp(a.date)
@@ -269,6 +279,43 @@ def _cmd_scan(a, matches, cfg):
         f.write(render_html(views, matches, date, notes, legs=legs, watch=watch, watch_record=wsum))
     print(rep)
     print(f"\nSaved {out}, {html_out} and {out.replace('.md', '_legs.csv')}")
+
+
+def _cmd_simulate(a, matches, cfg):
+    from .prices import fetch_early_prices
+    from .scan import fetch_fd_fixtures, load_fd_fixtures, _match_names, scan
+    from .sim import build_tickets, format_sim, simulate
+    start = pd.Timestamp(a.start)
+    end = pd.Timestamp(a.end) if a.end else start
+    data_dir = next((d for d in a.data if os.path.isdir(d)), "data")
+    notes, parts = [], []
+    try:
+        path = fetch_fd_fixtures(data_dir)
+        parts = [load_fd_fixtures(path, d, a.leagues) for d in pd.date_range(start, end)]
+    except Exception as e:  # noqa: BLE001
+        notes.append(f"football-data fixtures unavailable ({e})")
+    fx = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=["league"])
+    missing = [l for l in a.leagues if l not in set(fx["league"])]
+    if missing:
+        early = fetch_early_prices(missing, start, end)
+        if len(early):
+            notes.append(f"Early bookmaker prices (BetExplorer) for {sorted(set(early['league']))}: "
+                         "not the exchange yet. Re-run once football-data lists the round.")
+            fx = pd.concat([fx, early], ignore_index=True)
+    if fx.empty:
+        print(f"No priced fixtures {start.date()} to {end.date()} for {a.leagues}")
+        return
+    fx, name_notes = _match_names(fx, matches)
+    notes += name_notes
+    views, legs, summary = scan(matches, fx, cfg, ref_date=start, min_fair_odds=1.05, max_fair_odds=3.0)
+    tickets = build_tickets(legs, target=a.target, n_tickets=a.tickets)
+    res = simulate(views, tickets, rho=summary["rho"], n=a.sims, seed=a.seed)
+    rep = format_sim(views, tickets, res, notes, start, end)
+    out = a.out or f"sim_{start.date()}.md"
+    with open(out, "w") as f:
+        f.write(rep + "\n")
+    legs.to_csv(out.replace(".md", "_legs.csv"), index=False)
+    print(rep + f"\n\nSaved {out}")
 
 
 def _cmd_xg(a, paths):

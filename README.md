@@ -43,6 +43,10 @@ $PY -m footy_prediction_model review --data data --date 2026-11-08   # -> review
 $PY -m footy_prediction_model validate --data data   # -> live/validation.md
 $PY -m footy_prediction_model ledger                 # reads live/slips.csv
 
+# 6. target-odds tickets + Monte Carlo for a weekend (works midweek, before fixtures.csv has the round)
+$PY -m footy_prediction_model simulate --data data --leagues E0 SP1 I1 F1 \
+    --from 2027-01-02 --to 2027-01-03 --target 8 --tickets 3     # -> sim_<from>.md
+
 # 3b. or score a slip you already have
 $PY -m footy_prediction_model predict --data data --leagues E0 SP1 I1 D1 F1 G1 CY1 \
     --slip examples/slip_2026-11-07.csv --out slip_report.md
@@ -88,6 +92,20 @@ Bets come from the sharp market, not from model gaps: see "Model gaps work backw
 price stays the probability. The watch-list pattern did not repeat: 126 legs with the model
 10+ points below the market won 66.7% vs 66.4% expected.
 The 2024-26 seasons were fitted without FotMob xG (blocked that day).
+
+## Simulation (`simulate`)
+
+- Builds disjoint tickets whose **Min odds** multiply to at least `--target` (default 8),
+  one leg per fixture, 7/7/6 legs, no draws, no v3.1 Unders.
+- Monte Carlo (200,000 matchdays): one scoreline per match from the goals its fair
+  1X2 + O/U 2.5 prices imply, every leg and ticket settled on the same scores.
+  Reports each ticket's win rate, one-leg-short rate, and the tickets jointly.
+- For single-leg-per-fixture tickets the simulated win rate equals the product of the
+  fair probabilities; the simulation adds the joint picture and same-match consistency.
+- When football-data has not priced the round yet, prices come from BetExplorer's public
+  fixture pages (`prices.py`): bookmaker prices, margin removed. Re-run on Friday.
+- A ticket at odds 8 wins about 1 time in 11-12. At Min odds the expected return is about
+  -30% (5% margin on each of 6-7 legs); at fair odds it is 0%.
 
 ## Review (`review_<date>.md`)
 
@@ -240,6 +258,8 @@ footy_prediction_model/
   scan.py      matchday scan: fixtures + fair prices -> legs -> disjoint parlays
   report.py    per-match HTML page (light theme, by league)
   watch.py     watch-list experiment: log, settle, grade
+  sim.py       target-odds tickets + Monte Carlo
+  prices.py    early bookmaker prices (BetExplorer) when fixtures.csv has none
   live.py      validation, learned model weight, slip ledger
   review.py    post-matchday review + live record
   predict.py   slip scoring + report
