@@ -44,6 +44,8 @@ fixtures): stronger-league away teams won or drew every time, BTTS ~40%, Under 2
 dominant, most games decided by 1 goal or drawn.
 
 ## Ways of working
+- Git: work on `main` and push all changes directly to it (Yiannis, Dec 2026). No feature
+  branches or PRs unless he asks. Run the tests before pushing.
 - Research every fixture on the slip, not a curated shortlist. Yiannis makes final
   adjustments; Claude provides structured research.
 - Output: tables with probability breakdowns (1X2, O/U, BTTS), flags
