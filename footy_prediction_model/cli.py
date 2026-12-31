@@ -98,7 +98,7 @@ def main(argv=None):
                             help="legs per ticket; the last value repeats (e.g. --legs 9)")
             sp.add_argument("--sims", type=int, default=200_000)
             sp.add_argument("--seed", type=int, default=7)
-            sp.add_argument("--out", default=None, help="default sim_<from>.md")
+            sp.add_argument("--out", default=None, help="also save the report here (default: print only)")
         if name == "validate":
             sp.add_argument("--fit-start", default="2024-08-01", help="learn the model weight from here to --start")
             sp.add_argument("--start", default="2026-08-01", help="first day of the unseen test period")
@@ -313,11 +313,11 @@ def _cmd_simulate(a, matches, cfg):
     tickets = build_tickets(legs, target=a.target, n_tickets=a.tickets, sizes=tuple(a.legs))
     res = simulate(views, tickets, rho=summary["rho"], n=a.sims, seed=a.seed)
     rep = format_sim(views, tickets, res, notes, start, end)
-    out = a.out or f"sim_{start.date()}.md"
-    with open(out, "w") as f:
-        f.write(rep + "\n")
-    legs.to_csv(out.replace(".md", "_legs.csv"), index=False)
-    print(rep + f"\n\nSaved {out}")
+    print(rep)
+    if a.out:
+        with open(a.out, "w") as f:
+            f.write(rep + "\n")
+        print(f"\nSaved {a.out}")
 
 
 def _cmd_xg(a, paths):

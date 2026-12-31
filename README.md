@@ -45,7 +45,7 @@ $PY -m footy_prediction_model ledger                 # reads live/slips.csv
 
 # 6. target-odds tickets + Monte Carlo for a weekend (works midweek, before fixtures.csv has the round)
 $PY -m footy_prediction_model simulate --data data --leagues E0 SP1 I1 F1 \
-    --from 2027-01-02 --to 2027-01-03 --target 8 --tickets 3 [--legs 9]   # -> sim_<from>.md
+    --from 2027-01-02 --to 2027-01-03 --target 8 --tickets 3 [--legs 9]   # prints the report
 
 # 3b. or score a slip you already have
 $PY -m footy_prediction_model predict --data data --leagues E0 SP1 I1 D1 F1 G1 CY1 \

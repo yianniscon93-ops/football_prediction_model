@@ -46,6 +46,7 @@ dominant, most games decided by 1 goal or drawn.
 ## Ways of working
 - Git: work on `main` and push all changes directly to it (Yiannis, Dec 2026). No feature
   branches or PRs unless he asks. Run the tests before pushing.
+- No .md report files unless Yiannis asks (Dec 2026): give results in the chat reply.
 - Research every fixture on the slip, not a curated shortlist. Yiannis makes final
   adjustments; Claude provides structured research.
 - Output: tables with probability breakdowns (1X2, O/U, BTTS), flags
@@ -114,7 +115,7 @@ fair odds 1.19–1.60 and Min odds; publish it as an artifact) plus .md/.csv. Yi
 the bets himself and checks Stoiximan prices against Min odds. A slip from a screenshot
 still works via `predict`.
 **"Parlays at odds N for the weekend" / Monte Carlo:** `simulate --from ... --to ...
---target N` → sim_<from>.md. Midweek it uses early BetExplorer prices (bet365-based, honest
+--target N` (prints only). Midweek it uses early BetExplorer prices (bet365-based, honest
 client name, robots.txt allows it); re-run Friday when fixtures.csv has exchange prices.
 Tell Yiannis plainly: odds 8 ≈ 8-9% to land; fewer, longer legs lose less to margin.
 **Next morning:** `fetch --no-history` then `review --date ...` → review_<date>.md (what
