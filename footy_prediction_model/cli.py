@@ -94,6 +94,8 @@ def main(argv=None):
             sp.add_argument("--to", dest="end", default=None, help="last matchday (default: same day)")
             sp.add_argument("--target", type=float, default=8.0, help="lowest ticket odds, at Min odds")
             sp.add_argument("--tickets", type=int, default=3)
+            sp.add_argument("--legs", type=int, nargs="+", default=[7, 7, 6],
+                            help="legs per ticket; the last value repeats (e.g. --legs 9)")
             sp.add_argument("--sims", type=int, default=200_000)
             sp.add_argument("--seed", type=int, default=7)
             sp.add_argument("--out", default=None, help="default sim_<from>.md")
@@ -308,7 +310,7 @@ def _cmd_simulate(a, matches, cfg):
     fx, name_notes = _match_names(fx, matches)
     notes += name_notes
     views, legs, summary = scan(matches, fx, cfg, ref_date=start, min_fair_odds=1.05, max_fair_odds=3.0)
-    tickets = build_tickets(legs, target=a.target, n_tickets=a.tickets)
+    tickets = build_tickets(legs, target=a.target, n_tickets=a.tickets, sizes=tuple(a.legs))
     res = simulate(views, tickets, rho=summary["rho"], n=a.sims, seed=a.seed)
     rep = format_sim(views, tickets, res, notes, start, end)
     out = a.out or f"sim_{start.date()}.md"

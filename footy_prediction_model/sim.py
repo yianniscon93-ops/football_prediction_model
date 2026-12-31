@@ -1,6 +1,7 @@
 """Monte Carlo for a matchday: simulate every scoreline, settle every leg and ticket.
 
-Each match gets a scoreline grid from the goals its fair 1X2 + O/U 2.5 prices imply.
+Each match gets a scoreline grid from the goals its fair 1X2 + O/U 2.5 prices imply,
+rescaled so its 1/X/2 and Over 2.5 totals equal those prices exactly.
 Each run draws one score per match and settles all legs on it, so legs on the same
 match stay consistent and tickets that share a matchday are scored together.
 Matches are drawn independently of each other.
@@ -34,6 +35,21 @@ def settle_vec(key: str, hg: np.ndarray, ag: np.ndarray) -> np.ndarray:
         line = float(key[1:])
         return t > line if key[0] == "O" else t < line
     raise ValueError(f"unknown market {key}")
+
+
+def calibrate(M: np.ndarray, p1: float, px: float, p2: float, po25: float, rounds: int = 50) -> np.ndarray:
+    """Rescale a scoreline grid until its 1/X/2 and Over 2.5 totals equal the fair
+    prices exactly (iterative proportional fitting), so quoted legs settle at the
+    quoted probability and derived markets stay consistent with them."""
+    i, j = np.indices(M.shape)
+    res = [(i > j, p1), (i == j, px), (i < j, p2)]
+    ou = [(i + j > 2.5, po25), (i + j < 2.5, 1 - po25)]
+    M = M / M.sum()
+    for _ in range(rounds):
+        for part in (res, ou):
+            for mask, target in part:
+                M[mask] *= target / M[mask].sum()
+    return M
 
 
 # -------------------------------------------------------------------- tickets
@@ -80,7 +96,7 @@ def simulate(views: pd.DataFrame, tickets: list[pd.DataFrame], rho: float = 0.0,
         fp = v.get("fair_P")
         if not isinstance(fp, dict):
             continue
-        M = score_matrix(fp["_lh"], fp["_la"], rho)
+        M = calibrate(score_matrix(fp["_lh"], fp["_la"], rho), fp["1"], fp["X"], fp["2"], fp["O2.5"])
         idx = rng.choice(M.size, size=n, p=M.ravel())
         hg, ag = np.divmod(idx, M.shape[1])
         scores[v["match_id"]] = (hg, ag)

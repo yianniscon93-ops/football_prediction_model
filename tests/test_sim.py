@@ -5,7 +5,7 @@ import pandas as pd
 
 from footy_prediction_model.markets import market_probs, score_matrix
 from footy_prediction_model.prices import parse_fixtures, parse_ou25
-from footy_prediction_model.sim import build_tickets, settle_vec, simulate
+from footy_prediction_model.sim import build_tickets, calibrate, settle_vec, simulate
 from footy_prediction_model.watch import settle
 
 KEYS = ["1", "X", "2", "1X", "X2", "12", "O1.5", "O2.5", "U3.5", "U4.5", "BTTS_Y", "BTTS_N", "H_SCORE", "A_SCORE"]
@@ -37,10 +37,24 @@ def test_tickets_are_disjoint_and_clear_the_target():
         assert not x["key"].isin(["X", "U3.5", "12"]).any()      # draw, v3.1 Under, out-of-band leg
 
 
+def test_calibrated_grid_reproduces_the_prices():
+    M = calibrate(score_matrix(1.6, 1.1, -0.08), .50, .29, .21, .47)
+    P = market_probs(M)
+    assert np.allclose([P["1"], P["X"], P["2"], P["O2.5"], M.sum()], [.50, .29, .21, .47, 1], atol=1e-9)
+    assert (M >= 0).all()
+
+
+def test_ticket_size_is_adjustable():
+    t = build_tickets(_legs(20), target=4, n_tickets=2, sizes=(9,))
+    assert [len(x) for x in t] == [9, 9] and all(x["min_odds"].prod() >= 4 for x in t)
+
+
 def test_simulation_matches_exact_and_keeps_same_match_legs_consistent():
     rho, lam = -0.05, [(1.8, 1.0), (1.2, 1.4)]
     views = pd.DataFrame([dict(match_id=i, kickoff="2027-01-02 17:00", league="E0", fixture=f"m{i}",
-                               fair_P={"_lh": a, "_la": b}) for i, (a, b) in enumerate(lam)])
+                               fair_P={"_lh": a, "_la": b, **{k: market_probs(score_matrix(a, b, rho))[k]
+                                                              for k in ("1", "X", "2", "O2.5")}})
+                          for i, (a, b) in enumerate(lam)])
     P = [market_probs(score_matrix(a, b, rho)) for a, b in lam]
     mk = lambda rows: pd.DataFrame([dict(match_id=m, key=k, fair_p=P[m][k], fair_odds=1 / P[m][k],  # noqa: E731
                                          min_odds=1 / P[m][k] / 1.05) for m, k in rows])
